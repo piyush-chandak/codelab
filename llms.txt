@@ -1,0 +1,12 @@
+# CodeLab — Browser-Based Code Playground
+
+> Built by Piyush Chandak (https://piyush-chandak.github.io/)
+
+CodeLab is a 100% client-side, distraction-free browser code playground and lightweight IDE designed for technical interview preparation and rapid prototyping.
+
+## Key Capabilities
+- **Languages**: JavaScript, TypeScript (in-browser transpilation), Web (HTML/CSS/JS), HTML, CSS, JSON, Markdown, plus syntax-highlighted edit mode for Python and SQL.
+- **Execution**: Isolated Web Workers for JavaScript and TypeScript with Stop support; sandboxed iframes (`allow-scripts allow-modals`) for HTML/CSS/JS live preview.
+- **Editor**: Powered by CodeMirror 6 with syntax highlighting, code folding, bracket matching, search & replace, word wrap, dark/light themes, Prettier formatting (`Cmd/Ctrl+Shift+F`), and keyboard shortcuts (`Cmd/Ctrl+Enter` to Run, `Cmd/Ctrl+S` to Save).
+- **Console**: Captures `console.log`, `info`, `warn`, `error`, `table`, `clear`, runtime errors, and unhandled promise rejections.
+- **Persistence**: Automatic debounced localStorage saving, separate `/projects` library with card and tabular views, and JSON/ZIP export.
