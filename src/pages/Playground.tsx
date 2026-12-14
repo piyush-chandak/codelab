@@ -1,7 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { LanguageMode, Project, WebTab } from '../types/project';
-import { LANGUAGES, STARTER_CODE, STARTER_WEB, createNewProject } from '../utils/languages';
+import { LanguageMode, Project, ProjectFile, WebTab } from '../types/project';
+import {
+  LANGUAGES,
+  createNewProject,
+  createProjectFile,
+  inferLanguageFromFilename,
+} from '../utils/languages';
 import { storageService } from '../services/storageService';
 import { exportService } from '../services/exportService';
 import { formatCode } from '../services/formatService';
@@ -12,11 +17,28 @@ import { useWorkspaceLayout } from '../hooks/useWorkspaceLayout';
 import { useCodeExecution } from '../hooks/useCodeExecution';
 import { CodeEditor, EditorLanguage } from '../components/editor/CodeEditor';
 import { EditorHeader } from '../components/editor/EditorHeader';
+import { FileMetaBar } from '../components/editor/FileMetaBar';
+import { FileSidebar } from '../components/editor/FileSidebar';
 import { PreviewPanel } from '../components/preview/PreviewPanel';
 import { ConsolePanel } from '../components/console/ConsolePanel';
 import { SplitPane } from '../components/common/SplitPane';
 import { Toolbar } from '../components/toolbar/Toolbar';
 import { Footer } from '../components/common/Footer';
+import { useToast } from '../components/common/Toast';
+
+/**
+ * Ensures non-web projects always have at least one ProjectFile entry
+ * for multi-file editing while preserving backward compatibility with `project.code`.
+ */
+function ensureProjectFiles(proj: Project): ProjectFile[] {
+  if (proj.files && proj.files.length > 0) {
+    return proj.files;
+  }
+  if (proj.language === 'web') {
+    return [];
+  }
+  return [createProjectFile(proj.language, undefined, proj.code ?? '')];
+}
 
 /**
  * Resolves the initial project for the playground:
@@ -52,6 +74,7 @@ function resolveInitialProject(routeId?: string): Project {
 export const Playground: React.FC = () => {
   const { id: routeProjectId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
+  const toast = useToast();
   const { theme, toggleTheme } = useTheme();
   const { saveProject, storageError, clearStorageError } = useProjects();
 
@@ -63,6 +86,10 @@ export const Playground: React.FC = () => {
   const [copiedCode, setCopiedCode] = useState(false);
   const [formattedCode, setFormattedCode] = useState(false);
   const [swapPanes, setSwapPanes] = useState(false);
+  const [showMeta, setShowMeta] = useState(false);
+  const [showSidebar, setShowSidebar] = useState<boolean>(
+    () => (project.files?.length ?? 0) > 1,
+  );
 
   const {
     layout,
@@ -72,6 +99,7 @@ export const Playground: React.FC = () => {
     toggleOrientation,
     toggleWordWrap,
     toggleAutocomplete,
+    toggleAutosave,
     toggleAutoRun,
     togglePreserveLogs,
     toggleConsoleCollapse,
@@ -112,6 +140,7 @@ export const Playground: React.FC = () => {
   const { status: saveStatus, saveNow } = useAutosave({
     project,
     isDirty,
+    enabled: layout.autosave,
     onSave: (proj) => {
       const ok = saveProject(proj);
       if (ok) setIsDirty(false);
@@ -119,13 +148,22 @@ export const Playground: React.FC = () => {
     },
   });
 
+  const handleManualSave = useCallback(() => {
+    const ok = saveNow();
+    if (ok) {
+      toast.success('Project saved');
+    } else {
+      toast.error('Failed to save project');
+    }
+  }, [saveNow, toast]);
+
   // Global keyboard shortcuts fallback when focus is outside CodeMirror.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key === 's') {
         e.preventDefault();
-        saveNow();
+        handleManualSave();
       } else if (mod && e.key === 'Enter') {
         e.preventDefault();
         runCode();
@@ -133,26 +171,56 @@ export const Playground: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [saveNow, runCode]);
+  }, [handleManualSave, runCode]);
 
-  const currentEditorValue = useMemo(
-    () => (project.language === 'web' ? project[webTab] : project.code),
-    [project, webTab],
+  const projectFiles = useMemo(() => ensureProjectFiles(project), [project]);
+  const activeFile = useMemo(() => {
+    if (project.language === 'web' || projectFiles.length === 0) return null;
+    return (
+      projectFiles.find((f) => f.id === project.activeFileId) ?? projectFiles[0]
+    );
+  }, [project.language, project.activeFileId, projectFiles]);
+
+  const activeLanguage: LanguageMode = useMemo(
+    () => (project.language === 'web' ? 'web' : activeFile?.language ?? project.language),
+    [project.language, activeFile],
   );
 
+  const currentEditorValue = useMemo(() => {
+    if (project.language === 'web') return project[webTab];
+    return activeFile ? activeFile.content : project.code;
+  }, [project, webTab, activeFile]);
+
   const currentEditorLanguage: EditorLanguage = useMemo(
-    () => (project.language === 'web' ? webTab : project.language),
-    [project.language, webTab],
+    () =>
+      project.language === 'web'
+        ? webTab
+        : activeLanguage === 'web'
+        ? 'javascript'
+        : activeLanguage,
+    [project.language, webTab, activeLanguage],
   );
 
   const handleEditorChange = useCallback(
     (nextVal: string) => {
       setIsDirty(true);
-      setProject((prev) =>
-        prev.language === 'web'
-          ? { ...prev, [webTab]: nextVal }
-          : { ...prev, code: nextVal },
-      );
+      setProject((prev) => {
+        if (prev.language === 'web') {
+          return { ...prev, [webTab]: nextVal };
+        }
+        const files = ensureProjectFiles(prev);
+        const targetId = prev.activeFileId ?? files[0]?.id;
+        const nextFiles = files.map((f) =>
+          f.id === targetId ? { ...f, content: nextVal } : f,
+        );
+        const isFirstFile = nextFiles[0]?.id === targetId;
+        return {
+          ...prev,
+          files: nextFiles,
+          activeFileId: targetId,
+          code: isFirstFile ? nextVal : prev.code,
+        };
+      });
     },
     [webTab],
   );
@@ -166,79 +234,272 @@ export const Playground: React.FC = () => {
           return {
             ...prev,
             language: 'web',
-            html: prev.html || STARTER_WEB.html,
-            css: prev.css || STARTER_WEB.css,
-            javascript: prev.javascript || STARTER_WEB.javascript,
           };
         }
+        const files = ensureProjectFiles(prev);
+        const targetId = prev.activeFileId ?? files[0]?.id;
+        const nextExt = LANGUAGES[nextLang].fileExtension;
+
+        if (prev.language === 'web' || files.length === 0) {
+          const freshFile = createProjectFile(nextLang, `main.${nextExt}`, prev.code || '');
+          return {
+            ...prev,
+            language: nextLang,
+            files: [freshFile],
+            activeFileId: freshFile.id,
+          };
+        }
+
+        const nextFiles = files.map((f) => {
+          if (f.id !== targetId) return f;
+          const baseName = f.name.replace(/\.[^.]+$/, '');
+          return {
+            ...f,
+            language: nextLang,
+            name: `${baseName || 'main'}.${nextExt}`,
+          };
+        });
+
         return {
           ...prev,
           language: nextLang,
-          code:
-            prev.language === 'web' || !prev.code.trim()
-              ? STARTER_CODE[nextLang]
-              : prev.code,
+          files: nextFiles,
+          activeFileId: targetId,
         };
       });
+      toast.info(`Switched to ${LANGUAGES[nextLang].label}`);
     },
-    [resetExecutionState],
+    [resetExecutionState, toast],
   );
+
+  const handleSelectFile = useCallback((fileId: string) => {
+    setProject((prev) => ({ ...prev, activeFileId: fileId }));
+  }, []);
+
+  const handleAddFile = useCallback(
+    (rawName: string) => {
+      const inferred = inferLanguageFromFilename(rawName, project.language);
+      const ext = LANGUAGES[inferred].fileExtension;
+      const finalName = rawName.includes('.') ? rawName : `${rawName}.${ext}`;
+      const newFile = createProjectFile(inferred, finalName, '');
+
+      setIsDirty(true);
+      setProject((prev) => {
+        const files = ensureProjectFiles(prev);
+        return {
+          ...prev,
+          files: [...files, newFile],
+          activeFileId: newFile.id,
+        };
+      });
+      toast.success(`Added ${finalName}`);
+    },
+    [project.language, toast],
+  );
+
+  const handleRenameFile = useCallback(
+    (fileId: string, newName: string) => {
+      const inferred = inferLanguageFromFilename(newName, project.language);
+      setIsDirty(true);
+      setProject((prev) => {
+        const files = ensureProjectFiles(prev);
+        return {
+          ...prev,
+          files: files.map((f) =>
+            f.id === fileId ? { ...f, name: newName, language: inferred } : f,
+          ),
+        };
+      });
+      toast.info(`Renamed file to ${newName}`);
+    },
+    [project.language, toast],
+  );
+
+  const handleDeleteFile = useCallback(
+    (fileId: string) => {
+      setIsDirty(true);
+      setProject((prev) => {
+        const files = ensureProjectFiles(prev);
+        if (files.length <= 1) return prev;
+        const remaining = files.filter((f) => f.id !== fileId);
+        const nextActive =
+          prev.activeFileId === fileId ? remaining[0]?.id : prev.activeFileId;
+        return {
+          ...prev,
+          files: remaining,
+          activeFileId: nextActive,
+          code: remaining[0]?.content ?? '',
+        };
+      });
+      toast.info('File removed');
+    },
+    [toast],
+  );
+
+  const handleUpdateFileDescription = useCallback((description: string) => {
+    setIsDirty(true);
+    setProject((prev) => {
+      if (prev.language === 'web') {
+        return { ...prev, description };
+      }
+      const files = ensureProjectFiles(prev);
+      const targetId = prev.activeFileId ?? files[0]?.id;
+      return {
+        ...prev,
+        files: files.map((f) => (f.id === targetId ? { ...f, description } : f)),
+      };
+    });
+  }, []);
+
+  const handleAddFileTag = useCallback(
+    (tag: string) => {
+      setIsDirty(true);
+      setProject((prev) => {
+        if (prev.language === 'web') {
+          const existing = prev.tags ?? [];
+          if (existing.includes(tag)) return prev;
+          return { ...prev, tags: [...existing, tag] };
+        }
+        const files = ensureProjectFiles(prev);
+        const targetId = prev.activeFileId ?? files[0]?.id;
+        return {
+          ...prev,
+          files: files.map((f) => {
+            if (f.id !== targetId) return f;
+            const existing = f.tags ?? [];
+            if (existing.includes(tag)) return f;
+            return { ...f, tags: [...existing, tag] };
+          }),
+        };
+      });
+      toast.success(`Added tag #${tag}`);
+    },
+    [toast],
+  );
+
+  const handleRemoveFileTag = useCallback((tag: string) => {
+    setIsDirty(true);
+    setProject((prev) => {
+      if (prev.language === 'web') {
+        return { ...prev, tags: (prev.tags ?? []).filter((t) => t !== tag) };
+      }
+      const files = ensureProjectFiles(prev);
+      const targetId = prev.activeFileId ?? files[0]?.id;
+      return {
+        ...prev,
+        files: files.map((f) =>
+          f.id === targetId
+            ? { ...f, tags: (f.tags ?? []).filter((t) => t !== tag) }
+            : f,
+        ),
+      };
+    });
+  }, []);
+
+  const handleAddProjectTag = useCallback(
+    (tag: string) => {
+      setIsDirty(true);
+      setProject((prev) => {
+        const existing = prev.tags ?? [];
+        if (existing.includes(tag)) return prev;
+        return { ...prev, tags: [...existing, tag] };
+      });
+      toast.success(`Added project tag #${tag}`);
+    },
+    [toast],
+  );
+
+  const handleRemoveProjectTag = useCallback((tag: string) => {
+    setIsDirty(true);
+    setProject((prev) => ({
+      ...prev,
+      tags: (prev.tags ?? []).filter((t) => t !== tag),
+    }));
+  }, []);
 
   const handleFormat = useCallback(async () => {
     try {
-      const formatted = await formatCode(currentEditorValue, project.language, webTab);
+      const formatted = await formatCode(currentEditorValue, activeLanguage, webTab);
       if (formatted !== currentEditorValue) {
         handleEditorChange(formatted);
       }
       setFormattedCode(true);
       setTimeout(() => setFormattedCode(false), 1400);
+      toast.success('Code formatted');
     } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Unable to format code');
       appendConsole({
         type: 'error',
         args: [`Format error: ${err instanceof Error ? err.message : 'Unable to format code'}`],
       });
     }
-  }, [currentEditorValue, project.language, webTab, handleEditorChange, appendConsole]);
+  }, [currentEditorValue, activeLanguage, webTab, handleEditorChange, appendConsole, toast]);
 
   const handleCopyCode = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(currentEditorValue);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 1500);
+      toast.success('Code copied to clipboard');
     } catch {
-      // Clipboard API unavailable
+      toast.error('Clipboard access unavailable');
     }
-  }, [currentEditorValue]);
+  }, [currentEditorValue, toast]);
 
   const handleReset = useCallback(() => {
     setIsDirty(true);
     resetExecutionState();
-    setProject((prev) =>
-      prev.language === 'web'
-        ? { ...prev, html: STARTER_WEB.html, css: STARTER_WEB.css, javascript: STARTER_WEB.javascript }
-        : { ...prev, code: STARTER_CODE[prev.language] },
-    );
-  }, [resetExecutionState]);
+    setProject((prev) => {
+      if (prev.language === 'web') {
+        return { ...prev, html: '', css: '', javascript: '' };
+      }
+      const files = ensureProjectFiles(prev);
+      const targetId = prev.activeFileId ?? files[0]?.id;
+      return {
+        ...prev,
+        code: files[0]?.id === targetId ? '' : prev.code,
+        files: files.map((f) => (f.id === targetId ? { ...f, content: '' } : f)),
+      };
+    });
+    toast.info('Editor cleared');
+  }, [resetExecutionState, toast]);
 
   const handleNewProject = useCallback(() => {
-    const fresh = createNewProject(project.language);
+    const all = storageService.loadProjects();
+    const shortLabel = LANGUAGES[project.language].shortLabel;
+    const baseLabel =
+      project.language === 'web'
+        ? 'Untitled Web Project'
+        : `Untitled ${shortLabel}`;
+    const existingCount = all.filter((p) => p.name.startsWith(baseLabel)).length;
+    const nextName = existingCount > 0 ? `${baseLabel} #${existingCount + 1}` : baseLabel;
+
+    const fresh = createNewProject(project.language, nextName);
+    storageService.upsertProject(fresh);
+    storageService.setLastProjectId(fresh.id);
     saveProject(fresh);
     setProject(fresh);
     setIsDirty(false);
     resetExecutionState();
     navigate(`/projects/${fresh.id}`, { replace: true });
-  }, [project.language, saveProject, resetExecutionState, navigate]);
+    toast.success(`Created "${fresh.name}"`);
+  }, [project.language, saveProject, resetExecutionState, navigate, toast]);
 
   const handleExportFiles = useCallback(() => {
     if (project.language === 'web') {
       exportService.exportSingleFile(project.html, 'index.html', 'text/html');
       exportService.exportSingleFile(project.css, 'styles.css', 'text/css');
       exportService.exportSingleFile(project.javascript, 'script.js', 'application/javascript');
+    } else if (projectFiles.length > 0) {
+      for (const f of projectFiles) {
+        exportService.exportSingleFile(f.content, f.name);
+      }
     } else {
       const ext = LANGUAGES[project.language].fileExtension;
       exportService.exportSingleFile(project.code, `main.${ext}`);
     }
-  }, [project]);
+    toast.success('Exported source file(s)');
+  }, [project, projectFiles, toast]);
 
   const handleImportJson = useCallback(
     async (file: File) => {
@@ -249,28 +510,54 @@ export const Playground: React.FC = () => {
         setIsDirty(false);
         resetExecutionState();
         navigate(`/projects/${imported.id}`, { replace: true });
+        toast.success(`Imported "${imported.name}"`);
       } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed to import JSON';
+        toast.error(msg);
         appendConsole({
           type: 'error',
-          args: [err instanceof Error ? err.message : 'Failed to import JSON'],
+          args: [msg],
         });
       }
     },
-    [saveProject, resetExecutionState, navigate, appendConsole],
+    [saveProject, resetExecutionState, navigate, appendConsole, toast],
   );
 
-  const langMeta = LANGUAGES[project.language];
+  const langMeta = LANGUAGES[activeLanguage];
   const hasPreviewPanel =
     langMeta.executionMode === 'iframe' || langMeta.executionMode === 'markdown';
   const hasConsolePanel = langMeta.executionMode !== 'none';
   const hasOutputPane = hasPreviewPanel || hasConsolePanel;
 
+  const currentFileDescription =
+    project.language === 'web'
+      ? project.description ?? ''
+      : activeFile?.description ?? '';
+  const currentFileTags =
+    project.language === 'web' ? project.tags ?? [] : activeFile?.tags ?? [];
+  const projectTags = project.tags ?? [];
+  const metaCount =
+    currentFileTags.length +
+    projectTags.length +
+    (currentFileDescription.trim() ? 1 : 0);
+
   const editorPanel = (
-    <div className="flex h-full w-full flex-col bg-white dark:bg-[#0d1117]">
+    <div className="flex h-full w-full flex-col bg-white dark:bg-[#0b0f17]">
       <EditorHeader
         language={project.language}
         webTab={webTab}
         onWebTabChange={setWebTab}
+        files={projectFiles}
+        activeFileId={activeFile?.id}
+        onSelectFile={handleSelectFile}
+        onAddFile={handleAddFile}
+        onRenameFile={handleRenameFile}
+        onDeleteFile={handleDeleteFile}
+        showSidebar={showSidebar}
+        onToggleSidebar={() => setShowSidebar((s) => !s)}
+        showMeta={showMeta}
+        onToggleMeta={() => setShowMeta((s) => !s)}
+        metaCount={metaCount}
         supportsFormatting={langMeta.supportsFormatting}
         isExecutable={langMeta.executable}
         formattedCode={formattedCode}
@@ -290,19 +577,52 @@ export const Playground: React.FC = () => {
         onToggleExpand={() => toggleExpandedPanel('editor')}
       />
 
-      <div className="min-h-0 flex-1">
-        <CodeEditor
-          value={currentEditorValue}
-          language={currentEditorLanguage}
-          theme={theme}
-          wordWrap={layout.wordWrap}
-          fontSize={layout.fontSize || 13}
-          autocomplete={layout.autocomplete ?? true}
-          onChange={handleEditorChange}
-          onRun={runCode}
-          onSave={saveNow}
-          onFormat={handleFormat}
+      {showMeta && (
+        <FileMetaBar
+          fileLabel={
+            project.language === 'web'
+              ? 'Project'
+              : activeFile?.name ?? `main.${langMeta.fileExtension}`
+          }
+          fileDescription={currentFileDescription}
+          onFileDescriptionChange={handleUpdateFileDescription}
+          fileTags={currentFileTags}
+          onAddFileTag={handleAddFileTag}
+          onRemoveFileTag={handleRemoveFileTag}
+          projectTags={projectTags}
+          onAddProjectTag={handleAddProjectTag}
+          onRemoveProjectTag={handleRemoveProjectTag}
         />
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {showSidebar && (
+          <FileSidebar
+            language={project.language}
+            webTab={webTab}
+            onWebTabChange={setWebTab}
+            files={projectFiles}
+            activeFileId={activeFile?.id}
+            onSelectFile={handleSelectFile}
+            onAddFile={handleAddFile}
+            onRenameFile={handleRenameFile}
+            onDeleteFile={handleDeleteFile}
+          />
+        )}
+        <div className="min-h-0 min-w-0 flex-1">
+          <CodeEditor
+            value={currentEditorValue}
+            language={currentEditorLanguage}
+            theme={theme}
+            wordWrap={layout.wordWrap}
+            fontSize={layout.fontSize || 13}
+            autocomplete={layout.autocomplete ?? true}
+            onChange={handleEditorChange}
+            onRun={runCode}
+            onSave={handleManualSave}
+            onFormat={handleFormat}
+          />
+        </div>
       </div>
     </div>
   );
@@ -338,7 +658,7 @@ export const Playground: React.FC = () => {
     rightPane = layout.consoleCollapsed ? (
       <div className="flex h-full w-full flex-col">
         <div className="min-h-0 flex-1">{previewNode}</div>
-        <div className="h-8 shrink-0 border-t border-neutral-200 dark:border-[#21262d]">
+        <div className="h-8 shrink-0 border-t border-neutral-200 dark:border-slate-800">
           {consoleNode}
         </div>
       </div>
@@ -359,20 +679,27 @@ export const Playground: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-neutral-900 dark:bg-[#0d1117] dark:text-[#e6edf3]">
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-white text-neutral-900 dark:bg-[#0b0f17] dark:text-slate-100">
       <Toolbar
         projectName={project.name}
         onRenameProject={(name) => {
           setIsDirty(true);
           setProject((p) => ({ ...p, name }));
+          toast.info(`Renamed project to "${name}"`);
         }}
-        language={project.language}
+        language={activeLanguage}
         onLanguageChange={handleLanguageChange}
         saveStatus={saveStatus}
+        autosave={layout.autosave}
+        onToggleAutosave={() => {
+          const next = !layout.autosave;
+          toggleAutosave();
+          toast.info(next ? 'Autosave enabled' : 'Autosave disabled');
+        }}
         isRunning={isRunning}
         onRun={runCode}
         onStop={stopExecution}
-        onSave={saveNow}
+        onSave={handleManualSave}
         onReset={handleReset}
         onNewProject={handleNewProject}
         orientation={layout.orientation}
@@ -381,8 +708,14 @@ export const Playground: React.FC = () => {
         onToggleTheme={toggleTheme}
         distractionFree={distractionFree}
         onToggleDistractionFree={toggleDistractionFree}
-        onExportJson={() => exportService.exportAsJson(project)}
-        onExportZip={() => exportService.exportAsZip(project)}
+        onExportJson={() => {
+          exportService.exportAsJson(project);
+          toast.success('Exported project JSON');
+        }}
+        onExportZip={async () => {
+          await exportService.exportAsZip(project);
+          toast.success('Exported project ZIP');
+        }}
         onExportFiles={handleExportFiles}
         onImportJson={handleImportJson}
       />

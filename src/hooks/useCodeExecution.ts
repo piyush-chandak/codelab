@@ -130,7 +130,14 @@ export function useCodeExecution({
   }, [appendConsole]);
 
   const runCode = useCallback(async () => {
-    const meta = LANGUAGES[project.language];
+    const activeFile =
+      project.language !== 'web' && project.files?.length
+        ? project.files.find((f) => f.id === project.activeFileId) ?? project.files[0]
+        : null;
+    const effectiveLanguage = activeFile ? activeFile.language : project.language;
+    const effectiveCode = activeFile ? activeFile.content : project.code;
+
+    const meta = LANGUAGES[effectiveLanguage];
     if (!meta.executable) return;
 
     if (activeWorkerRef.current) {
@@ -150,12 +157,12 @@ export function useCodeExecution({
 
     if (meta.executionMode === 'iframe') {
       let doc = '';
-      if (project.language === 'web') {
+      if (effectiveLanguage === 'web') {
         doc = buildWebSrcDoc(project.html, project.css, project.javascript, newRunId);
-      } else if (project.language === 'html') {
-        doc = buildHtmlSrcDoc(project.code, newRunId);
-      } else if (project.language === 'css') {
-        doc = buildCssSrcDoc(project.code, newRunId);
+      } else if (effectiveLanguage === 'html') {
+        doc = buildHtmlSrcDoc(effectiveCode, newRunId);
+      } else if (effectiveLanguage === 'css') {
+        doc = buildCssSrcDoc(effectiveCode, newRunId);
       }
       setPreviewSrcDoc(doc);
       setRunKey((k) => k + 1);
@@ -164,7 +171,7 @@ export function useCodeExecution({
     }
 
     if (meta.executionMode === 'markdown') {
-      const rendered = await marked.parse(project.code);
+      const rendered = await marked.parse(effectiveCode);
       setPreviewSrcDoc(buildMarkdownSrcDoc(rendered, theme));
       setRunKey((k) => k + 1);
       setHasRunOnce(true);
@@ -173,7 +180,7 @@ export function useCodeExecution({
 
     if (meta.executionMode === 'json') {
       try {
-        const parsed = JSON.parse(project.code);
+        const parsed = JSON.parse(effectiveCode);
         appendConsole({
           type: 'info',
           args: ['Valid JSON:', parsed],
@@ -189,11 +196,11 @@ export function useCodeExecution({
 
     if (meta.executionMode === 'worker') {
       setIsRunning(true);
-      let jsToRun = project.code;
+      let jsToRun = effectiveCode;
 
-      if (project.language === 'typescript') {
+      if (effectiveLanguage === 'typescript') {
         try {
-          const transpiled = await transpileTypeScript(project.code);
+          const transpiled = await transpileTypeScript(effectiveCode);
           if (transpiled.errors.length > 0) {
             for (const err of transpiled.errors) {
               appendConsole({ type: 'error', args: [err] });
@@ -243,7 +250,12 @@ export function useCodeExecution({
   // Debounced auto-run when Live mode is enabled.
   useEffect(() => {
     if (!autoRun) return;
-    const meta = LANGUAGES[project.language];
+    const activeFile =
+      project.language !== 'web' && project.files?.length
+        ? project.files.find((f) => f.id === project.activeFileId) ?? project.files[0]
+        : null;
+    const effectiveLanguage = activeFile ? activeFile.language : project.language;
+    const meta = LANGUAGES[effectiveLanguage];
     if (!meta.executable) return;
 
     if (autoRunTimerRef.current) {
@@ -264,6 +276,8 @@ export function useCodeExecution({
     project.css,
     project.javascript,
     project.code,
+    project.files,
+    project.activeFileId,
     project.language,
     runCode,
   ]);

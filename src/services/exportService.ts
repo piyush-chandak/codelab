@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
-import { LanguageMode, Project } from '../types/project';
-import { LANGUAGES, createNewProject } from '../utils/languages';
+import { LanguageMode, Project, ProjectFile } from '../types/project';
+import { LANGUAGES, createNewProject, generateId } from '../utils/languages';
 
 function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -71,6 +71,15 @@ ${project.html}
       zip.file('index.html', indexHtml);
       zip.file('styles.css', project.css);
       zip.file('script.js', project.javascript);
+      if (project.files?.length) {
+        for (const f of project.files) {
+          zip.file(f.name, f.content);
+        }
+      }
+    } else if (project.files?.length) {
+      for (const f of project.files) {
+        zip.file(f.name, f.content);
+      }
     } else {
       const ext = LANGUAGES[project.language]?.fileExtension ?? 'txt';
       zip.file(`main.${ext}`, project.code);
@@ -122,13 +131,46 @@ ${project.html}
         : 'Imported Project',
     );
 
+    const sanitizeTags = (rawTags: unknown): string[] =>
+      Array.isArray(rawTags)
+        ? rawTags
+            .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+            .map((t) => t.trim().toLowerCase())
+        : [];
+
+    const importedFiles: ProjectFile[] | undefined = Array.isArray(candidate.files)
+      ? candidate.files
+          .filter(
+            (f: unknown): f is Record<string, unknown> =>
+              typeof f === 'object' && f !== null && typeof (f as Record<string, unknown>).name === 'string',
+          )
+          .map((f: Record<string, unknown>) => ({
+            id: typeof f.id === 'string' && f.id ? f.id : generateId('file'),
+            name: String(f.name).trim() || 'untitled.js',
+            language: validLanguages.includes(f.language as LanguageMode)
+              ? (f.language as LanguageMode)
+              : language === 'web'
+              ? 'javascript'
+              : language,
+            content: typeof f.content === 'string' ? f.content : '',
+            description: typeof f.description === 'string' ? f.description : '',
+            tags: sanitizeTags(f.tags),
+          }))
+      : undefined;
+
     return {
       ...base,
       description: typeof candidate.description === 'string' ? candidate.description : '',
+      tags: sanitizeTags(candidate.tags),
       html: typeof candidate.html === 'string' ? candidate.html : base.html,
       css: typeof candidate.css === 'string' ? candidate.css : base.css,
       javascript: typeof candidate.javascript === 'string' ? candidate.javascript : base.javascript,
       code: typeof candidate.code === 'string' ? candidate.code : base.code,
+      files: importedFiles && importedFiles.length > 0 ? importedFiles : base.files,
+      activeFileId:
+        importedFiles && importedFiles.length > 0
+          ? importedFiles[0].id
+          : base.activeFileId,
       isFavorite: Boolean(candidate.isFavorite),
     };
   },

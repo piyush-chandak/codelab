@@ -21,6 +21,7 @@ export const DEFAULT_LAYOUT: WorkspaceLayout = {
   previewViewport: 'desktop',
   fontSize: 13,
   autocomplete: true,
+  autosave: true,
 };
 
 export interface StorageResult<T> {
@@ -204,6 +205,10 @@ export const storageService = {
           typeof parsed.autocomplete === 'boolean'
             ? parsed.autocomplete
             : DEFAULT_LAYOUT.autocomplete,
+        autosave:
+          typeof parsed.autosave === 'boolean'
+            ? parsed.autosave
+            : DEFAULT_LAYOUT.autosave,
       };
     } catch {
       return DEFAULT_LAYOUT;

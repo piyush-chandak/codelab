@@ -29,6 +29,7 @@ export function useProjects() {
       updatedAt: new Date().toISOString(),
     };
     storageService.setLastProjectId(updated.id);
+    storageService.upsertProject(updated);
 
     // Optimistic state update + async IndexedDB persistence
     setProjects((prev) => {
@@ -55,6 +56,7 @@ export function useProjects() {
     (language: LanguageMode = 'javascript', name?: string): Project => {
       const project = createNewProject(language, name);
       storageService.setLastProjectId(project.id);
+      storageService.upsertProject(project);
       setProjects((prev) => [project, ...prev]);
       storageService.upsertProjectAsync(project).then((res) => {
         if (!res.ok) {

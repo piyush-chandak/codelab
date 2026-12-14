@@ -11,15 +11,27 @@ export type LanguageMode =
 
 export type WebTab = 'html' | 'css' | 'javascript';
 
+export interface ProjectFile {
+  id: string;
+  name: string;
+  language: LanguageMode;
+  content: string;
+  description?: string;
+  tags?: string[];
+}
+
 export interface Project {
   id: string;
   name: string;
   description?: string;
+  tags?: string[];
   language: LanguageMode;
   html: string;
   css: string;
   javascript: string;
   code: string;
+  files?: ProjectFile[];
+  activeFileId?: string;
   createdAt: string;
   updatedAt: string;
   isFavorite: boolean;
@@ -55,6 +67,7 @@ export interface WorkspaceLayout {
   previewViewport: PreviewViewport;
   fontSize: number;
   autocomplete: boolean;
+  autosave: boolean;
 }
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error';

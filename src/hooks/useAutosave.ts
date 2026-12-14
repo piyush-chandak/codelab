@@ -4,6 +4,7 @@ import { Project, SaveStatus } from '../types/project';
 interface UseAutosaveOptions {
   project: Project;
   isDirty: boolean;
+  enabled?: boolean;
   onSave: (project: Project) => boolean;
   delayMs?: number;
 }
@@ -11,6 +12,7 @@ interface UseAutosaveOptions {
 export function useAutosave({
   project,
   isDirty,
+  enabled = true,
   onSave,
   delayMs = 900,
 }: UseAutosaveOptions) {
@@ -22,6 +24,11 @@ export function useAutosave({
   useEffect(() => {
     if (!isDirty) {
       setStatus('saved');
+      return;
+    }
+
+    if (!enabled) {
+      setStatus('unsaved');
       return;
     }
 
@@ -40,7 +47,7 @@ export function useAutosave({
         window.clearTimeout(timerRef.current);
       }
     };
-  }, [project, isDirty, onSave, delayMs]);
+  }, [project, isDirty, enabled, onSave, delayMs]);
 
   const saveNow = () => {
     if (timerRef.current) {

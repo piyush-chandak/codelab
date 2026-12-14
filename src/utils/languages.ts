@@ -1,4 +1,4 @@
-import { LanguageMode, Project } from '../types/project';
+import { LanguageMode, Project, ProjectFile } from '../types/project';
 
 export interface LanguageMeta {
   id: LanguageMode;
@@ -100,258 +100,122 @@ export const LANGUAGES: Record<LanguageMode, LanguageMeta> = {
 export const LANGUAGE_LIST: LanguageMeta[] = Object.values(LANGUAGES);
 
 export const STARTER_WEB = {
-  html: `<div class="app">
-  <h1>Interactive Counter</h1>
-  <p class="subtitle">Edit HTML, CSS, and JavaScript, then click <strong>Run</strong>.</p>
-  <div class="counter-card">
-    <button id="dec" aria-label="Decrement">-</button>
-    <span id="count">0</span>
-    <button id="inc" aria-label="Increment">+</button>
-  </div>
-</div>`,
-  css: `:root {
-  font-family: Inter, system-ui, sans-serif;
-  color: #e6edf3;
-  background: #0d1117;
-}
-
-body {
-  margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-}
-
-.app {
-  text-align: center;
+  html: `<h1>Hello, World!</h1>`,
+  css: `body {
+  font-family: system-ui, sans-serif;
   padding: 2rem;
-}
-
-.subtitle {
-  color: #8b949e;
-  font-size: 0.9rem;
-  margin-bottom: 1.5rem;
-}
-
-.counter-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 0.75rem 1.25rem;
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 10px;
-}
-
-button {
-  width: 34px;
-  height: 34px;
-  border-radius: 6px;
-  border: 1px solid #30363d;
-  background: #21262d;
-  color: #e6edf3;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-button:hover {
-  background: #30363d;
-}
-
-#count {
-  font-size: 1.4rem;
-  font-weight: 600;
-  min-width: 2ch;
 }`,
-  javascript: `const countEl = document.getElementById('count');
-const incBtn = document.getElementById('inc');
-const decBtn = document.getElementById('dec');
-
-let count = 0;
-
-function render() {
-  countEl.textContent = String(count);
-  console.log('Counter updated:', count);
-}
-
-incBtn.addEventListener('click', () => {
-  count += 1;
-  render();
-});
-
-decBtn.addEventListener('click', () => {
-  count -= 1;
-  render();
-});
-
-console.info('Web playground ready!');`,
+  javascript: `console.log('Hello, World!');`,
 };
 
 export const STARTER_CODE: Record<LanguageMode, string> = {
   web: '',
-  javascript: `// Technical Interview Practice — Two Sum
-function twoSum(nums, target) {
-  const seen = new Map();
-  for (let i = 0; i < nums.length; i++) {
-    const complement = target - nums[i];
-    if (seen.has(complement)) {
-      return [seen.get(complement), i];
-    }
-    seen.set(nums[i], i);
-  }
-  return [];
-}
-
-console.log('Result:', twoSum([2, 7, 11, 15], 9));
-console.table([
-  { input: '[2, 7, 11, 15], 9', output: JSON.stringify(twoSum([2, 7, 11, 15], 9)) },
-  { input: '[3, 2, 4], 6', output: JSON.stringify(twoSum([3, 2, 4], 6)) },
-]);`,
-  typescript: `// TypeScript Practice — LRU Cache
-interface NodeEntry<K, V> {
-  key: K;
-  value: V;
-}
-
-class LRUCache<K, V> {
-  private capacity: number;
-  private map = new Map<K, NodeEntry<K, V>>();
-
-  constructor(capacity: number) {
-    this.capacity = capacity;
-  }
-
-  get(key: K): V | undefined {
-    const entry = this.map.get(key);
-    if (!entry) return undefined;
-    this.map.delete(key);
-    this.map.set(key, entry);
-    return entry.value;
-  }
-
-  put(key: K, value: V): void {
-    if (this.map.has(key)) {
-      this.map.delete(key);
-    } else if (this.map.size >= this.capacity) {
-      const oldestKey = this.map.keys().next().value;
-      if (oldestKey !== undefined) this.map.delete(oldestKey);
-    }
-    this.map.set(key, { key, value });
-  }
-}
-
-const cache = new LRUCache<string, number>(2);
-cache.put('a', 1);
-cache.put('b', 2);
-console.log('get a:', cache.get('a'));
-cache.put('c', 3); // evicts 'b'
-console.log('get b:', cache.get('b'));`,
+  javascript: `console.log('Hello, World!');`,
+  typescript: `const message: string = 'Hello, World!';
+console.log(message);`,
   html: `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <style>
-    body { font-family: system-ui, sans-serif; padding: 2rem; background: #0d1117; color: #e6edf3; }
-    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 999px; background: #1f6feb33; color: #58a6ff; font-size: 12px; }
-  </style>
+  <title>Hello World</title>
 </head>
 <body>
-  <span class="badge">HTML5</span>
-  <h1>Hello from HTML Playground</h1>
-  <p>Write semantic HTML and click Run to preview.</p>
+  <h1>Hello, World!</h1>
 </body>
 </html>`,
-  css: `/* CSS Preview — renders against a sample card */
-body {
-  margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #0d1117;
-  font-family: Inter, system-ui, sans-serif;
-  color: #e6edf3;
-}
-
-.preview-card {
-  padding: 1.5rem 2rem;
-  border-radius: 12px;
-  background: #161b22;
-  border: 1px solid #30363d;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-}
-
-.preview-card h2 {
-  margin: 0 0 0.5rem;
-  color: #58a6ff;
+  css: `body {
+  font-family: system-ui, sans-serif;
+  padding: 2rem;
 }`,
   json: `{
-  "name": "interview-prep",
-  "version": "1.0.0",
-  "topics": ["arrays", "graphs", "dynamic-programming"],
-  "config": {
-    "strict": true,
-    "target": "ES2022"
-  }
+  "message": "Hello, World!"
 }`,
-  markdown: `# System Design Notes
-
-## Key Principles
-- **Scalability**: Horizontal vs vertical scaling
-- **Reliability**: Fault tolerance & graceful degradation
-- **Latency**: Caching, CDNs, and read replicas
-
-\`\`\`ts
-function binarySearch(arr: number[], target: number): number {
-  let lo = 0, hi = arr.length - 1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (arr[mid] === target) return mid;
-    if (arr[mid] < target) lo = mid + 1;
-    else hi = mid - 1;
-  }
-  return -1;
-}
-\`\`\``,
-  python: `# Python (Edit & Study Mode)
-def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
-    intervals.sort(key=lambda x: x[0])
-    merged = [intervals[0]]
-    for start, end in intervals[1:]:
-        if start <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], end)
-        else:
-            merged.append([start, end])
-    return merged`,
-  sql: `-- SQL (Edit & Study Mode)
-SELECT
-  d.name AS department,
-  e.name AS employee,
-  e.salary,
-  DENSE_RANK() OVER (PARTITION BY d.id ORDER BY e.salary DESC) AS salary_rank
-FROM employees e
-JOIN departments d ON e.department_id = d.id
-WHERE e.active = TRUE;`,
+  markdown: `# Hello, World!`,
+  python: `print("Hello, World!")`,
+  sql: `SELECT 'Hello, World!' AS greeting;`,
 };
+
+export function generateId(prefix = 'id'): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
+export function inferLanguageFromFilename(
+  filename: string,
+  fallback: LanguageMode = 'javascript',
+): LanguageMode {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'js':
+    case 'mjs':
+    case 'cjs':
+      return 'javascript';
+    case 'ts':
+    case 'tsx':
+      return 'typescript';
+    case 'html':
+    case 'htm':
+      return 'html';
+    case 'css':
+      return 'css';
+    case 'json':
+      return 'json';
+    case 'md':
+    case 'markdown':
+      return 'markdown';
+    case 'py':
+      return 'python';
+    case 'sql':
+      return 'sql';
+    default:
+      return fallback === 'web' ? 'javascript' : fallback;
+  }
+}
+
+export function createProjectFile(
+  language: LanguageMode = 'javascript',
+  name?: string,
+  content = '',
+): ProjectFile {
+  const effectiveLang: LanguageMode = language === 'web' ? 'javascript' : language;
+  const ext = LANGUAGES[effectiveLang].fileExtension;
+  return {
+    id: generateId('file'),
+    name: name?.trim() || `main.${ext}`,
+    language: effectiveLang,
+    content,
+    description: '',
+    tags: [],
+  };
+}
 
 export function createNewProject(
   language: LanguageMode = 'javascript',
   name?: string,
 ): Project {
   const now = new Date().toISOString();
-  const id =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `proj_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const id = generateId('proj');
+  const starterCode = language === 'web' ? '' : STARTER_CODE[language];
+  const initialFile =
+    language === 'web' ? null : createProjectFile(language, undefined, starterCode);
 
   return {
     id,
-    name: name?.trim() || (language === 'web' ? 'Untitled Web Project' : `Untitled ${LANGUAGES[language].shortLabel}`),
+    name:
+      name?.trim() ||
+      (language === 'web'
+        ? 'Untitled Web Project'
+        : `Untitled ${LANGUAGES[language].shortLabel}`),
     description: '',
+    tags: [],
     language,
     html: language === 'web' ? STARTER_WEB.html : '',
     css: language === 'web' ? STARTER_WEB.css : '',
     javascript: language === 'web' ? STARTER_WEB.javascript : '',
-    code: language === 'web' ? '' : STARTER_CODE[language],
+    code: starterCode,
+    files: initialFile ? [initialFile] : [],
+    activeFileId: initialFile?.id,
     createdAt: now,
     updatedAt: now,
     isFavorite: false,

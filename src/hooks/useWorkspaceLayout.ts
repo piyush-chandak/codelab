@@ -45,6 +45,10 @@ export function useWorkspaceLayout() {
     setLayout((prev) => ({ ...prev, autocomplete: !prev.autocomplete }));
   }, []);
 
+  const toggleAutosave = useCallback(() => {
+    setLayout((prev) => ({ ...prev, autosave: !prev.autosave }));
+  }, []);
+
   const toggleAutoRun = useCallback(() => {
     setLayout((prev) => ({ ...prev, autoRun: !prev.autoRun }));
   }, []);
@@ -94,6 +98,7 @@ export function useWorkspaceLayout() {
     toggleOrientation,
     toggleWordWrap,
     toggleAutocomplete,
+    toggleAutosave,
     toggleAutoRun,
     togglePreserveLogs,
     toggleConsoleCollapse,
