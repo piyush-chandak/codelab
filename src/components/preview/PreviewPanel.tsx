@@ -58,10 +58,10 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
   return (
     <div
       ref={containerRef}
-      className="flex h-full w-full flex-col bg-neutral-50 dark:bg-[#0d1117]"
+      className="flex h-full w-full flex-col bg-neutral-50 dark:bg-[#1e1e1e]"
     >
       {/* Compact Preview Header */}
-      <div className="flex h-8 shrink-0 items-center justify-between border-b border-neutral-200 bg-neutral-100 px-2.5 text-xs dark:border-[#21262d] dark:bg-[#161b22]">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-neutral-200 bg-[#f3f3f3] px-2.5 text-xs dark:border-[#2b2b2b] dark:bg-[#252526]">
         <div className="flex items-center gap-2">
           <span className="font-medium text-neutral-700 dark:text-[#c9d1d9]">
             Preview

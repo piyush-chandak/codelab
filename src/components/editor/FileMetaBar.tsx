@@ -45,7 +45,7 @@ export const FileMetaBar: React.FC<FileMetaBarProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-neutral-50/90 px-3 py-2 text-xs dark:border-slate-800 dark:bg-[#0f1520]">
+    <div className="flex flex-col gap-2 border-b border-neutral-200 bg-[#f8f8f8] px-3 py-2 text-xs dark:border-[#2b2b2b] dark:bg-[#252526]">
       {/* File Description */}
       <div className="flex items-center gap-2">
         <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-neutral-500 dark:text-slate-400">

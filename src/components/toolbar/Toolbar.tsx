@@ -96,7 +96,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   };
 
   return (
-    <header className="relative z-30 flex h-11 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 px-2.5 text-xs backdrop-blur-sm dark:border-slate-800 dark:bg-[#111827]">
+    <header className="relative z-30 flex h-10 shrink-0 items-center justify-between border-b border-neutral-300 bg-[#e4e4e4] px-2.5 text-xs dark:border-[#252526] dark:bg-[#323233]">
       {/* Left: Brand, Library link (hidden in distraction-free), Project Name */}
       <div className="flex min-w-0 items-center gap-2">
         <BrandLogo />

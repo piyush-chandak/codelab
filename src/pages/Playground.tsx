@@ -23,6 +23,7 @@ import { PreviewPanel } from '../components/preview/PreviewPanel';
 import { ConsolePanel } from '../components/console/ConsolePanel';
 import { SplitPane } from '../components/common/SplitPane';
 import { Toolbar } from '../components/toolbar/Toolbar';
+import { ActivityBar } from '../components/toolbar/ActivityBar';
 import { Footer } from '../components/common/Footer';
 import { useToast } from '../components/common/Toast';
 
@@ -87,9 +88,7 @@ export const Playground: React.FC = () => {
   const [formattedCode, setFormattedCode] = useState(false);
   const [swapPanes, setSwapPanes] = useState(false);
   const [showMeta, setShowMeta] = useState(false);
-  const [showSidebar, setShowSidebar] = useState<boolean>(
-    () => (project.files?.length ?? 0) > 1,
-  );
+  const [showSidebar, setShowSidebar] = useState<boolean>(true);
 
   const {
     layout,
@@ -174,12 +173,28 @@ export const Playground: React.FC = () => {
   }, [handleManualSave, runCode]);
 
   const projectFiles = useMemo(() => ensureProjectFiles(project), [project]);
+  const openFileIds = useMemo(() => {
+    if (project.language === 'web') return [];
+    if (Array.isArray(project.openFileIds)) {
+      const validIds = new Set(projectFiles.map((f) => f.id));
+      return project.openFileIds.filter((id) => validIds.has(id));
+    }
+    return projectFiles.map((f) => f.id);
+  }, [project.language, project.openFileIds, projectFiles]);
+
+  const openFiles = useMemo(() => {
+    const map = new Map(projectFiles.map((f) => [f.id, f]));
+    return openFileIds
+      .map((id) => map.get(id))
+      .filter((f): f is ProjectFile => Boolean(f));
+  }, [projectFiles, openFileIds]);
+
   const activeFile = useMemo(() => {
-    if (project.language === 'web' || projectFiles.length === 0) return null;
+    if (project.language === 'web' || openFiles.length === 0) return null;
     return (
-      projectFiles.find((f) => f.id === project.activeFileId) ?? projectFiles[0]
+      openFiles.find((f) => f.id === project.activeFileId) ?? openFiles[0]
     );
-  }, [project.language, project.activeFileId, projectFiles]);
+  }, [project.language, project.activeFileId, openFiles]);
 
   const activeLanguage: LanguageMode = useMemo(
     () => (project.language === 'web' ? 'web' : activeFile?.language ?? project.language),
@@ -273,7 +288,41 @@ export const Playground: React.FC = () => {
   );
 
   const handleSelectFile = useCallback((fileId: string) => {
-    setProject((prev) => ({ ...prev, activeFileId: fileId }));
+    setProject((prev) => {
+      const files = ensureProjectFiles(prev);
+      const currentOpen = Array.isArray(prev.openFileIds)
+        ? prev.openFileIds
+        : files.map((f) => f.id);
+      const nextOpen = currentOpen.includes(fileId)
+        ? currentOpen
+        : [...currentOpen, fileId];
+      return {
+        ...prev,
+        openFileIds: nextOpen,
+        activeFileId: fileId,
+      };
+    });
+  }, []);
+
+  const handleCloseFile = useCallback((fileId: string) => {
+    setProject((prev) => {
+      const files = ensureProjectFiles(prev);
+      const currentOpen = Array.isArray(prev.openFileIds)
+        ? prev.openFileIds
+        : files.map((f) => f.id);
+      const idx = currentOpen.indexOf(fileId);
+      const nextOpen = currentOpen.filter((id) => id !== fileId);
+      let nextActive = prev.activeFileId;
+      if (prev.activeFileId === fileId) {
+        nextActive =
+          nextOpen[Math.min(idx, nextOpen.length - 1)] ?? undefined;
+      }
+      return {
+        ...prev,
+        openFileIds: nextOpen,
+        activeFileId: nextActive,
+      };
+    });
   }, []);
 
   const handleAddFile = useCallback(
@@ -286,9 +335,13 @@ export const Playground: React.FC = () => {
       setIsDirty(true);
       setProject((prev) => {
         const files = ensureProjectFiles(prev);
+        const currentOpen = Array.isArray(prev.openFileIds)
+          ? prev.openFileIds
+          : files.map((f) => f.id);
         return {
           ...prev,
           files: [...files, newFile],
+          openFileIds: [...currentOpen, newFile.id],
           activeFileId: newFile.id,
         };
       });
@@ -322,16 +375,23 @@ export const Playground: React.FC = () => {
         const files = ensureProjectFiles(prev);
         if (files.length <= 1) return prev;
         const remaining = files.filter((f) => f.id !== fileId);
+        const currentOpen = Array.isArray(prev.openFileIds)
+          ? prev.openFileIds
+          : files.map((f) => f.id);
+        const nextOpen = currentOpen.filter((id) => id !== fileId);
         const nextActive =
-          prev.activeFileId === fileId ? remaining[0]?.id : prev.activeFileId;
+          prev.activeFileId === fileId
+            ? nextOpen[0] ?? remaining[0]?.id
+            : prev.activeFileId;
         return {
           ...prev,
           files: remaining,
+          openFileIds: nextOpen,
           activeFileId: nextActive,
           code: remaining[0]?.content ?? '',
         };
       });
-      toast.info('File removed');
+      toast.info('File deleted');
     },
     [toast],
   );
@@ -541,20 +601,20 @@ export const Playground: React.FC = () => {
     projectTags.length +
     (currentFileDescription.trim() ? 1 : 0);
 
+  const hasOpenEditor = project.language === 'web' || openFiles.length > 0;
+
   const editorPanel = (
-    <div className="flex h-full w-full flex-col bg-white dark:bg-[#0b0f17]">
+    <div className="flex h-full w-full flex-col bg-white dark:bg-[#1e1e1e]">
       <EditorHeader
         language={project.language}
         webTab={webTab}
         onWebTabChange={setWebTab}
-        files={projectFiles}
+        openFiles={openFiles}
         activeFileId={activeFile?.id}
         onSelectFile={handleSelectFile}
         onAddFile={handleAddFile}
         onRenameFile={handleRenameFile}
-        onDeleteFile={handleDeleteFile}
-        showSidebar={showSidebar}
-        onToggleSidebar={() => setShowSidebar((s) => !s)}
+        onCloseFile={handleCloseFile}
         showMeta={showMeta}
         onToggleMeta={() => setShowMeta((s) => !s)}
         metaCount={metaCount}
@@ -577,6 +637,28 @@ export const Playground: React.FC = () => {
         onToggleExpand={() => toggleExpandedPanel('editor')}
       />
 
+      {/* VS Code Breadcrumbs */}
+      {hasOpenEditor && (
+        <div className="flex h-6 shrink-0 items-center gap-1.5 border-b border-neutral-200/70 bg-white px-3 font-mono text-[11px] text-neutral-500 dark:border-[#2b2b2b] dark:bg-[#1e1e1e] dark:text-[#969696]">
+          <span className="truncate">{project.name}</span>
+          <span>&rsaquo;</span>
+          <span className="font-medium text-neutral-800 dark:text-[#cccccc]">
+            {project.language === 'web'
+              ? webTab === 'html'
+                ? 'index.html'
+                : webTab === 'css'
+                ? 'styles.css'
+                : 'script.js'
+              : activeFile?.name}
+          </span>
+          {currentFileDescription.trim() && (
+            <span className="ml-2 truncate text-[10px] text-neutral-400 dark:text-[#6e7681]">
+              — {currentFileDescription}
+            </span>
+          )}
+        </div>
+      )}
+
       {showMeta && (
         <FileMetaBar
           fileLabel={
@@ -595,21 +677,8 @@ export const Playground: React.FC = () => {
         />
       )}
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {showSidebar && (
-          <FileSidebar
-            language={project.language}
-            webTab={webTab}
-            onWebTabChange={setWebTab}
-            files={projectFiles}
-            activeFileId={activeFile?.id}
-            onSelectFile={handleSelectFile}
-            onAddFile={handleAddFile}
-            onRenameFile={handleRenameFile}
-            onDeleteFile={handleDeleteFile}
-          />
-        )}
-        <div className="min-h-0 min-w-0 flex-1">
+      <div className="min-h-0 flex-1">
+        {hasOpenEditor ? (
           <CodeEditor
             value={currentEditorValue}
             language={currentEditorLanguage}
@@ -622,7 +691,36 @@ export const Playground: React.FC = () => {
             onSave={handleManualSave}
             onFormat={handleFormat}
           />
-        </div>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-white p-6 text-center text-xs text-neutral-500 dark:bg-[#1e1e1e] dark:text-[#858585]">
+            <div className="text-base font-semibold tracking-tight text-neutral-400 dark:text-[#5a5a5a]">
+              CodeLab Editor
+            </div>
+            <p className="max-w-xs text-[11px]">
+              All editor tabs are closed. Open a file from the Explorer or reopen your file below.
+            </p>
+            <div className="flex items-center gap-2">
+              {projectFiles[0] && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectFile(projectFiles[0].id)}
+                  className="rounded bg-[#007acc] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#006bb3]"
+                >
+                  Open {projectFiles[0].name}
+                </button>
+              )}
+              {!showSidebar && (
+                <button
+                  type="button"
+                  onClick={() => setShowSidebar(true)}
+                  className="rounded border border-neutral-300 px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-[#3c3c3c] dark:text-[#cccccc] dark:hover:bg-[#2a2d2e]"
+                >
+                  Show Explorer
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -733,30 +831,66 @@ export const Playground: React.FC = () => {
         </div>
       )}
 
-      <main className="min-h-0 flex-1 overflow-hidden">
-        {!rightPane ? (
-          editorPanel
-        ) : (
-          <SplitPane
-            direction={layout.orientation}
-            ratio={layout.editorRatio}
-            minRatio={0.2}
-            maxRatio={0.85}
-            onRatioChange={setEditorRatio}
-            first={swapPanes ? rightPane : editorPanel}
-            second={swapPanes ? editorPanel : rightPane}
-            hideFirst={
-              swapPanes
-                ? layout.expandedPanel === 'editor'
-                : layout.expandedPanel === 'preview'
-            }
-            hideSecond={
-              swapPanes
-                ? layout.expandedPanel === 'preview'
-                : layout.expandedPanel === 'editor'
-            }
+      <main className="flex min-h-0 flex-1 overflow-hidden">
+        {!distractionFree && (
+          <ActivityBar
+            showSidebar={showSidebar}
+            onToggleSidebar={() => setShowSidebar((s) => !s)}
+            showMeta={showMeta}
+            onToggleMeta={() => setShowMeta((s) => !s)}
+            metaCount={metaCount}
+            isRunning={isRunning}
+            isExecutable={langMeta.executable}
+            onRun={runCode}
+            onStop={stopExecution}
+            theme={theme}
+            onToggleTheme={toggleTheme}
+            distractionFree={distractionFree}
+            onToggleDistractionFree={toggleDistractionFree}
           />
         )}
+
+        {showSidebar && !distractionFree && (
+          <FileSidebar
+            projectName={project.name}
+            language={project.language}
+            webTab={webTab}
+            onWebTabChange={setWebTab}
+            files={projectFiles}
+            openFileIds={openFileIds}
+            activeFileId={activeFile?.id}
+            onSelectFile={handleSelectFile}
+            onAddFile={handleAddFile}
+            onRenameFile={handleRenameFile}
+            onDeleteFile={handleDeleteFile}
+          />
+        )}
+
+        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          {!rightPane ? (
+            editorPanel
+          ) : (
+            <SplitPane
+              direction={layout.orientation}
+              ratio={layout.editorRatio}
+              minRatio={0.2}
+              maxRatio={0.85}
+              onRatioChange={setEditorRatio}
+              first={swapPanes ? rightPane : editorPanel}
+              second={swapPanes ? editorPanel : rightPane}
+              hideFirst={
+                swapPanes
+                  ? layout.expandedPanel === 'editor'
+                  : layout.expandedPanel === 'preview'
+              }
+              hideSecond={
+                swapPanes
+                  ? layout.expandedPanel === 'preview'
+                  : layout.expandedPanel === 'editor'
+              }
+            />
+          )}
+        </div>
       </main>
 
       <Footer

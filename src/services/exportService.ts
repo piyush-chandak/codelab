@@ -167,6 +167,10 @@ ${project.html}
       javascript: typeof candidate.javascript === 'string' ? candidate.javascript : base.javascript,
       code: typeof candidate.code === 'string' ? candidate.code : base.code,
       files: importedFiles && importedFiles.length > 0 ? importedFiles : base.files,
+      openFileIds:
+        importedFiles && importedFiles.length > 0
+          ? importedFiles.map((f) => f.id)
+          : base.openFileIds,
       activeFileId:
         importedFiles && importedFiles.length > 0
           ? importedFiles[0].id

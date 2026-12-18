@@ -7,7 +7,6 @@ import {
   Lightbulb,
   Maximize2,
   Minimize2,
-  PanelLeft,
   Plus,
   Sparkles,
   Tag,
@@ -20,14 +19,12 @@ interface EditorHeaderProps {
   language: LanguageMode;
   webTab: WebTab;
   onWebTabChange: (tab: WebTab) => void;
-  files: ProjectFile[];
+  openFiles: ProjectFile[];
   activeFileId?: string;
   onSelectFile: (fileId: string) => void;
   onAddFile: (name: string) => void;
   onRenameFile: (fileId: string, newName: string) => void;
-  onDeleteFile: (fileId: string) => void;
-  showSidebar: boolean;
-  onToggleSidebar: () => void;
+  onCloseFile: (fileId: string) => void;
   showMeta: boolean;
   onToggleMeta: () => void;
   metaCount: number;
@@ -54,14 +51,12 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   language,
   webTab,
   onWebTabChange,
-  files,
+  openFiles,
   activeFileId,
   onSelectFile,
   onAddFile,
   onRenameFile,
-  onDeleteFile,
-  showSidebar,
-  onToggleSidebar,
+  onCloseFile,
   showMeta,
   onToggleMeta,
   metaCount,
@@ -106,63 +101,64 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-100/90 px-2 text-xs dark:border-slate-800 dark:bg-[#111827]">
-      {/* Left: File tabs */}
-      <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          title={showSidebar ? 'Hide files sidebar' : 'Show files sidebar'}
-          className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-colors ${
-            showSidebar
-              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-              : 'text-neutral-500 hover:bg-neutral-200 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          <PanelLeft className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Files</span>
-        </button>
+    <div className="flex h-9 shrink-0 items-stretch justify-between border-b border-neutral-200 bg-[#ececec] text-xs dark:border-[#2b2b2b] dark:bg-[#252526]">
+      {/* Left: VS Code Flush Editor Tabs */}
+      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
         {language === 'web' ? (
-          (['html', 'css', 'javascript'] as WebTab[]).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => onWebTabChange(tab)}
-              title={`Switch to ${tab.toUpperCase()} editor tab`}
-              className={`shrink-0 rounded-md px-2.5 py-1 font-mono text-[11px] font-medium uppercase transition-colors ${
-                webTab === tab
-                  ? 'border border-indigo-500/30 bg-white text-indigo-600 shadow-xs dark:bg-[#0b0f17] dark:text-indigo-300'
-                  : 'text-neutral-500 hover:text-neutral-800 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              {tab === 'javascript' ? 'JS' : tab}
-            </button>
-          ))
+          (['html', 'css', 'javascript'] as WebTab[]).map((tab) => {
+            const isActive = webTab === tab;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => onWebTabChange(tab)}
+                title={`Switch to ${tab.toUpperCase()} editor tab`}
+                className={`flex shrink-0 items-center gap-1.5 border-r border-neutral-200 px-3 font-mono text-[12px] transition-colors dark:border-[#1e1e1e] ${
+                  isActive
+                    ? 'border-t-2 border-t-[#007acc] bg-white font-medium text-neutral-900 dark:bg-[#1e1e1e] dark:text-white'
+                    : 'border-t-2 border-t-transparent bg-[#ececec] text-neutral-500 hover:bg-neutral-200/70 dark:bg-[#2d2d2d] dark:text-[#969696] dark:hover:bg-[#2a2d2e]'
+                }`}
+              >
+                <FileCode2 className="h-3.5 w-3.5 text-[#007acc]" />
+                <span>
+                  {tab === 'html'
+                    ? 'index.html'
+                    : tab === 'css'
+                    ? 'styles.css'
+                    : 'script.js'}
+                </span>
+              </button>
+            );
+          })
         ) : (
           <>
-            {files.map((file) => {
+            {openFiles.map((file) => {
               const isActive = file.id === activeFileId;
               return renamingId === file.id ? (
-                <input
+                <div
                   key={file.id}
-                  type="text"
-                  autoFocus
-                  value={draftFileName}
-                  onChange={(e) => setDraftFileName(e.target.value)}
-                  onBlur={() => commitRename(file.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') commitRename(file.id);
-                    if (e.key === 'Escape') setRenamingId(null);
-                  }}
-                  className="h-6 w-28 shrink-0 rounded border border-indigo-500 bg-white px-1.5 font-mono text-[11px] outline-none dark:bg-[#0b0f17] dark:text-slate-100"
-                />
+                  className="flex items-center border-r border-neutral-200 bg-white px-2 dark:border-[#1e1e1e] dark:bg-[#1e1e1e]"
+                >
+                  <input
+                    type="text"
+                    autoFocus
+                    value={draftFileName}
+                    onChange={(e) => setDraftFileName(e.target.value)}
+                    onBlur={() => commitRename(file.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRename(file.id);
+                      if (e.key === 'Escape') setRenamingId(null);
+                    }}
+                    className="h-6 w-28 rounded-xs border border-[#007acc] bg-transparent px-1.5 font-mono text-[12px] outline-none dark:text-white"
+                  />
+                </div>
               ) : (
                 <div
                   key={file.id}
-                  className={`group flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 font-mono text-[11px] font-medium transition-colors ${
+                  className={`group flex shrink-0 items-center gap-1.5 border-r border-neutral-200 px-3 font-mono text-[12px] transition-colors dark:border-[#1e1e1e] ${
                     isActive
-                      ? 'border-indigo-500/30 bg-white text-indigo-600 shadow-xs dark:bg-[#0b0f17] dark:text-indigo-300'
-                      : 'border-transparent text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                      ? 'border-t-2 border-t-[#007acc] bg-white font-medium text-neutral-900 dark:bg-[#1e1e1e] dark:text-white'
+                      : 'border-t-2 border-t-transparent bg-[#ececec] text-neutral-600 hover:bg-neutral-200/70 dark:bg-[#2d2d2d] dark:text-[#969696] dark:hover:bg-[#2a2d2e]'
                   }`}
                 >
                   <button
@@ -172,52 +168,58 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                       setRenamingId(file.id);
                       setDraftFileName(file.name);
                     }}
-                    title="Click to switch file, double-click to rename"
-                    className="flex items-center gap-1"
+                    title="Click to focus tab, double-click to rename"
+                    className="flex items-center gap-1.5 py-1"
                   >
-                    <FileCode2 className="h-3 w-3 opacity-75" />
+                    <FileCode2
+                      className={`h-3.5 w-3.5 ${
+                        isActive ? 'text-[#007acc]' : 'opacity-70'
+                      }`}
+                    />
                     <span>{file.name}</span>
                   </button>
-                  {files.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDeleteFile(file.id);
-                      }}
-                      title={`Delete ${file.name}`}
-                      className="ml-0.5 rounded p-0.5 opacity-50 transition-opacity hover:bg-rose-500/15 hover:text-rose-500 group-hover:opacity-100"
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCloseFile(file.id);
+                    }}
+                    title={`Close ${file.name}`}
+                    className={`ml-0.5 rounded-xs p-0.5 transition-opacity hover:bg-neutral-300/80 dark:hover:bg-[#3c3c3c] ${
+                      isActive ? 'opacity-75 hover:opacity-100' : 'opacity-0 group-hover:opacity-80 hover:!opacity-100'
+                    }`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
                 </div>
               );
             })}
 
             {isAddingFile ? (
-              <input
-                type="text"
-                autoFocus
-                value={newFileName}
-                onChange={(e) => setNewFileName(e.target.value)}
-                onBlur={submitNewFile}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') submitNewFile();
-                  if (e.key === 'Escape') {
-                    setNewFileName('');
-                    setIsAddingFile(false);
-                  }
-                }}
-                placeholder="utils.ts"
-                className="h-6 w-28 shrink-0 rounded border border-indigo-500 bg-white px-2 font-mono text-[11px] outline-none dark:bg-[#0b0f17] dark:text-slate-100"
-              />
+              <div className="flex items-center px-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newFileName}
+                  onChange={(e) => setNewFileName(e.target.value)}
+                  onBlur={submitNewFile}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') submitNewFile();
+                    if (e.key === 'Escape') {
+                      setNewFileName('');
+                      setIsAddingFile(false);
+                    }
+                  }}
+                  placeholder="utils.ts"
+                  className="h-6 w-28 shrink-0 rounded-xs border border-[#007acc] bg-white px-2 font-mono text-[11px] outline-none dark:bg-[#1e1e1e] dark:text-white"
+                />
+              </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setIsAddingFile(true)}
-                title="Add new file to project"
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+                title="New File..."
+                className="flex w-8 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-200/70 hover:text-neutral-900 dark:text-[#969696] dark:hover:bg-[#2a2d2e] dark:hover:text-white"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -226,28 +228,28 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
         )}
 
         {!isExecutable && (
-          <span className="ml-1 shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
+          <span className="ml-2 self-center rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600 dark:text-amber-400">
             Edit-only
           </span>
         )}
       </div>
 
       {/* Right: Editor controls */}
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1 px-2">
         <button
           type="button"
           onClick={onToggleMeta}
           title="Toggle file description & tags"
-          className={`flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] font-medium transition-colors ${
             showMeta || metaCount > 0
-              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-              : 'text-neutral-500 hover:bg-neutral-200 dark:text-slate-400 dark:hover:bg-slate-800'
+              ? 'bg-[#007acc]/15 text-[#007acc] dark:text-[#4fc1ff]'
+              : 'text-neutral-500 hover:bg-neutral-200 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c]'
           }`}
         >
           <Tag className="h-3 w-3" />
           <span className="hidden md:inline">Tags</span>
           {metaCount > 0 && (
-            <span className="rounded-full bg-indigo-500/20 px-1 text-[9px] font-semibold">
+            <span className="rounded-full bg-[#007acc]/20 px-1 text-[9px] font-semibold">
               {metaCount}
             </span>
           )}
@@ -258,7 +260,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             type="button"
             onClick={onFormat}
             title="Format code with Prettier (Cmd/Ctrl + Shift + F)"
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-800 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c] dark:hover:text-white"
           >
             {formattedCode ? (
               <>
@@ -278,7 +280,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           type="button"
           onClick={onCopy}
           title="Copy code to clipboard"
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-800 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c] dark:hover:text-white"
         >
           {copiedCode ? (
             <>
@@ -301,22 +303,22 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               ? 'Code autosuggestions: On (click to disable)'
               : 'Code autosuggestions: Off (click to enable)'
           }
-          className={`flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] transition-colors ${
+          className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] transition-colors ${
             autocomplete
-              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-              : 'text-neutral-500 hover:bg-neutral-200 dark:text-slate-400 dark:hover:bg-slate-800'
+              ? 'bg-[#007acc]/15 text-[#007acc] dark:text-[#4fc1ff]'
+              : 'text-neutral-500 hover:bg-neutral-200 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c]'
           }`}
         >
           <Lightbulb className="h-3.5 w-3.5" />
           <span className="hidden lg:inline">Suggest</span>
         </button>
 
-        <div className="hidden items-center rounded border border-neutral-200 bg-white p-0.5 sm:flex dark:border-slate-700/80 dark:bg-[#0b0f17]">
+        <div className="hidden items-center rounded border border-neutral-300 bg-white p-0.5 sm:flex dark:border-[#3c3c3c] dark:bg-[#1e1e1e]">
           <button
             type="button"
             onClick={onDecreaseFontSize}
             title="Decrease editor font size"
-            className="rounded px-1 text-[10px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="rounded px-1 text-[10px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c] dark:hover:text-white"
           >
             A-
           </button>
@@ -324,7 +326,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             type="button"
             onClick={onIncreaseFontSize}
             title="Increase editor font size"
-            className="rounded px-1 text-[10px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="rounded px-1 text-[10px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c] dark:hover:text-white"
           >
             A+
           </button>
@@ -337,8 +339,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             title="Swap editor and output sides"
             className={`rounded p-1 transition-colors ${
               swapPanes
-                ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-                : 'text-neutral-500 hover:bg-neutral-200 dark:text-slate-400 dark:hover:bg-slate-800'
+                ? 'bg-[#007acc]/15 text-[#007acc] dark:text-[#4fc1ff]'
+                : 'text-neutral-500 hover:bg-neutral-200 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c]'
             }`}
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -351,8 +353,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           title="Toggle word wrap"
           className={`rounded p-1 transition-colors ${
             wordWrap
-              ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-300'
-              : 'text-neutral-500 hover:bg-neutral-200 dark:text-slate-400 dark:hover:bg-slate-800'
+              ? 'bg-[#007acc]/15 text-[#007acc] dark:text-[#4fc1ff]'
+              : 'text-neutral-500 hover:bg-neutral-200 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c]'
           }`}
         >
           <WrapText className="h-3.5 w-3.5" />
@@ -363,7 +365,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             type="button"
             onClick={onToggleExpand}
             title={isExpanded ? 'Restore layout' : 'Expand editor'}
-            className="rounded p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+            className="rounded p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-800 dark:text-[#cccccc] dark:hover:bg-[#3c3c3c] dark:hover:text-white"
           >
             {isExpanded ? (
               <Minimize2 className="h-3.5 w-3.5" />

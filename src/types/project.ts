@@ -31,6 +31,7 @@ export interface Project {
   javascript: string;
   code: string;
   files?: ProjectFile[];
+  openFileIds?: string[];
   activeFileId?: string;
   createdAt: string;
   updatedAt: string;

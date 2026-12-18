@@ -25,39 +25,33 @@ export const Footer: React.FC<FooterProps> = ({
 
   return (
     <>
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-neutral-200 bg-neutral-50 px-3 text-[11px] text-neutral-500 dark:border-[#21262d] dark:bg-[#161b22] dark:text-[#8b949e]">
-        <div className="flex items-center gap-2.5">
+      <footer className="flex h-6 shrink-0 items-center justify-between bg-[#007acc] px-3 text-[11px] text-white">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" title="Client-side runtime ready" />
-            <span className="font-semibold text-neutral-700 dark:text-[#c9d1d9]">
+            <span className="h-2 w-2 rounded-full bg-emerald-300" title="Client-side runtime ready" />
+            <span className="font-semibold text-white">
               CodeLab
             </span>
-            <span className="rounded bg-neutral-200/80 px-1.5 py-0.5 font-mono text-[10px] text-neutral-600 dark:bg-[#21262d] dark:text-[#8b949e]">
+            <span className="rounded bg-white/15 px-1.5 py-0.2 font-mono text-[10px] text-white/90">
               v1.0.0
             </span>
           </div>
 
           {languageLabel && (
-            <>
-              <span className="hidden text-neutral-300 sm:inline dark:text-[#30363d]">|</span>
-              <span className="hidden font-mono text-[10px] text-neutral-600 sm:inline dark:text-[#8b949e]">
-                {languageLabel}
-              </span>
-            </>
+            <span className="hidden font-mono text-[11px] text-white/90 sm:inline">
+              {languageLabel}
+            </span>
           )}
 
           {typeof lineCount === 'number' && (
-            <>
-              <span className="hidden text-neutral-300 md:inline dark:text-[#30363d]">|</span>
-              <span className="hidden font-mono text-[10px] text-neutral-500 md:inline dark:text-[#8b949e]">
-                {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-              </span>
-            </>
+            <span className="hidden font-mono text-[11px] text-white/85 md:inline">
+              Ln {lineCount}
+            </span>
           )}
 
           {typeof fontSize === 'number' && (
-            <span className="hidden font-mono text-[10px] text-neutral-400 lg:inline dark:text-[#6e7681]">
-              · {fontSize}px
+            <span className="hidden font-mono text-[11px] text-white/80 lg:inline">
+              {fontSize}px · UTF-8
             </span>
           )}
         </div>
@@ -67,20 +61,20 @@ export const Footer: React.FC<FooterProps> = ({
             type="button"
             onClick={() => setShowShortcuts(true)}
             title="View keyboard shortcuts"
-            className="hidden items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-800 sm:inline-flex dark:text-[#8b949e] dark:hover:bg-[#21262d] dark:hover:text-[#e6edf3]"
+            className="hidden items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-white/90 transition-colors hover:bg-white/15 sm:inline-flex"
           >
             <Keyboard className="h-3 w-3" />
             <span>Shortcuts</span>
           </button>
 
-          <div className="flex items-center gap-1">
-            <span>Built by</span>
+          <div className="flex items-center gap-1 text-white/90">
+            <span className="hidden sm:inline">Built by</span>
             <a
               href="https://piyush-chandak.github.io/"
               target="_blank"
               rel="noopener noreferrer"
               title="Visit Piyush Chandak's portfolio"
-              className="inline-flex items-center gap-1 font-medium text-blue-600 transition-colors hover:text-blue-500 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
+              className="inline-flex items-center gap-1 font-medium text-white hover:underline"
             >
               <span>Piyush Chandak</span>
               <ExternalLink className="h-3 w-3" />

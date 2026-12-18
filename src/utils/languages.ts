@@ -215,6 +215,7 @@ export function createNewProject(
     javascript: language === 'web' ? STARTER_WEB.javascript : '',
     code: starterCode,
     files: initialFile ? [initialFile] : [],
+    openFileIds: initialFile ? [initialFile.id] : [],
     activeFileId: initialFile?.id,
     createdAt: now,
     updatedAt: now,
